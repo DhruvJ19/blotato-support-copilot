@@ -1,8 +1,16 @@
 # Blotato Support Copilot
 
-A small support desk on top of the [Blotato REST API](https://help.blotato.com/rest-api-reference/api-reference). It is built for the work on Blotato's customer-support seat: non-technical tickets, billing questions, mild publish failures, help-doc updates, and the 24/7 agent that has to look at a submission before it answers.
+TypeScript MCP support copilot on the Blotato API, with a labelled eval harness in CI.
 
-The base URL is `https://backend.blotato.com/v2`. Every request sends `blotato-api-key`. This repo ships with no key. Tests and `npm run demo` use JSON fixtures copied from the documented response shapes. Set `BLOTATO_API_KEY` and the same code talks to the live API. It lists accounts and reads post status. It does not publish, schedule, or delete anything unless you pass `--live` (or `live: true` on the draft tool).
+**Eval (hand-labelled cases, latest run in `eval/report.md`, 11 Nov 2026):**
+- Ticket routing: 23/30, then 30/30 after reordering the checks (publish failure first, then billing, then how-to)
+- Held-out routing, written after the last routing change and never tuned against: 8/15 to 14/15
+- Error-to-fix mapping: 30/30, with 0 wrong fixes. CI fails if routing or error mapping drops below 90%, or if any error is mapped to the wrong fix
+- One held-out miss left unfixed on purpose: "Do you offer a discount for nonprofits?"
+
+Honest limits: the cases are hand-written, modelled on Blotato's public error reference and common support asks, not real customer tickets. The error-mapping cases mostly mirror the reference phrases, so 30/30 there is expected and is not a generalisation claim.
+
+The repo also includes four MCP tools, an n8n human-review workflow, and 39 tests in CI. This repo ships with no API key. Tests and `npm run demo` use fixtures. It does not publish, schedule, or delete anything unless you pass `--live`.
 
 ## What it is
 
@@ -112,11 +120,3 @@ A safety test also failed on the first run because the mock server answered `DEL
 [Watch Dhruv's 3 minute walkthrough on Loom](https://www.loom.com/share/99428b9ab5a14cb2a03d6bb3806dcb3c)
 
 Record against `npm run demo`, then `bash scripts/smoke_readonly` with a real key. The demo script is the mocked path. The smoke script is the live read. Neither one publishes.
-
-## Evals
-
-`npm run eval` scores the copilot against hand-labelled cases in `eval/`: 30 ticket-routing cases, 30 error-to-fix cases, and 15 held-out routing cases written after the last routing change and never tuned against. CI fails if routing or error mapping drops below 90%, or if any error is mapped to the wrong fix (a confident wrong fix is worse than handing the case to a person). The latest run is in `eval/report.md`.
-
-First run, before the routing fix: 23 of 30 routing cases were right. "How do I" questions about invoices, upgrades and failed posts were all routed to how-to. After reordering the checks (publish failure first, then billing, then how-to) it is 30 of 30, and the held-out set went from 8 of 15 to 14 of 15. The one held-out miss ("Do you offer a discount for nonprofits?") is left unfixed on purpose.
-
-Honest limits: the cases are hand-written, modelled on Blotato's public error reference and common support asks, not real customer tickets. The error-mapping cases mostly mirror the reference phrases, so 30 of 30 there is expected and is not a generalisation claim.
