@@ -2,6 +2,66 @@
 
 TypeScript MCP support copilot on the Blotato API, with a labelled eval harness in CI.
 
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph SURF["Entry points"]
+    direction LR
+    SKILL["Claude triage skill<br/>.claude/skills/blotato-support/SKILL.md<br/>classify, look up, draft,<br/>escalate with a log"]
+    MCPC["MCP client<br/>Claude Code, Cursor,<br/>or any MCP client"]
+    CLI["CLI in src/cli/<br/>npm run demo / triage / draft / health<br/>scripts/smoke_readonly"]
+    WH["n8n: Ticket webhook<br/>blotato-support-ticket"]
+  end
+
+  subgraph LOGIC["Support logic"]
+    direction LR
+    MCP["MCP server blotato-mcp-server<br/>src/mcp/ over stdio<br/>blotato_list_accounts (read-only)<br/>blotato_get_post_status (read-only)<br/>blotato_diagnose_failed_post (read-only)<br/>blotato_draft_post (dry run by default)"]
+    CORE["Shared TypeScript core: src/blotato/<br/>triage.ts: classifyTicket, billing / how-to / technical<br/>diagnose.ts: explainError, cause and fix, or escalate<br/>draft.ts: build and validate the POST /v2/posts body<br/>health.ts: buildHealthReport<br/>client.ts: GET reads; createPost refuses<br/>unless live is true; no delete method"]
+    NCL["n8n: Classify ticket<br/>mirrors src/blotato/triage.ts"]
+    Q{"n8n: Needs post lookup?<br/>technical and submissionId set"}
+  end
+
+  subgraph DATA["Data and n8n output"]
+    direction LR
+    FIX["fixtures/<br/>recorded from Blotato docs<br/>when BLOTATO_MOCK=1"]
+    API["Blotato API<br/>https://backend.blotato.com/v2<br/>when BLOTATO_API_KEY is set"]
+    GPS["n8n: Get post status<br/>GET /v2/posts/:id"]
+    LCA["n8n: List connected accounts<br/>GET /v2/users/me/accounts"]
+    NDR["n8n: Draft reply"]
+    HOLD["n8n: Hold for human review<br/>sendToCustomer: false"]
+  end
+
+  SKILL -.->|tells the model to call| MCP
+  MCPC -->|stdio| MCP
+  MCP --> CORE
+  CLI --> CORE
+  CORE -->|BLOTATO_MOCK=1| FIX
+  CORE -->|BLOTATO_API_KEY| API
+
+  WH --> NCL
+  NCL --> Q
+  Q -->|yes| GPS
+  Q -->|no| LCA
+  GPS --> NDR
+  LCA --> NDR
+  NDR --> HOLD
+  GPS -.->|GET| API
+  LCA -.->|GET| API
+
+  subgraph CIROW["CI eval gate"]
+    direction TB
+    CI[".github/workflows/ci.yml<br/>npm test, typecheck, eval, demo,<br/>health and smoke skip paths"] --> EV["eval/run.ts<br/>eval/cases.json + eval/holdout.json<br/>fails under 90% routing or mapping,<br/>or on any wrong fix"]
+    EV -.->|scores classifyTicket and explainError| CORE
+    FIX ~~~ CI
+  end
+```
+
+**What this proves (quick scan)**
+- **Built:** a TypeScript MCP server with four tools, a Claude triage skill, and an n8n workflow that drafts replies and holds every one for human review, all on the Blotato API, with publishing blocked unless `live` is exactly `true` and no delete method in the client.
+- **Tested:** CI on `main` (5 Dec 2026) passed 39/39 tests and the eval: ticket routing 30/30, held-out routing 14/15, error-to-fix mapping 30/30 with 0 wrong fixes; CI fails if routing or mapping drops below 90% or any error gets the wrong fix.
+- **Honest limits:** the eval cases are hand-written from Blotato's public error reference and common support asks, not real customer tickets, and the error-mapping cases mostly mirror the reference phrases; the repo ships with no API key, and the daily health check currently runs in skip mode.
+
 **Eval (hand-labelled cases, latest run in `eval/report.md`, 11 Nov 2026):**
 - Ticket routing: 23/30, then 30/30 after reordering the checks (publish failure first, then billing, then how-to)
 - Held-out routing, written after the last routing change and never tuned against: 8/15 to 14/15
