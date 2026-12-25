@@ -47,7 +47,7 @@ export function classifyTicket(ticket: TicketInput): {
     /\b(post failed|failed to publish|failed post|won't publish|will not publish|did not publish|publishing failed|status failed|keep failing|keeps failing|posts? (are|is) failing)\b/i.test(blob)
     || /\b(didn't|did not|never|none of [a-z ]+) (go|went) out\b|\bnot going out\b/i.test(blob)
     || /\bstuck (on|in) (in-progress|in progress|processing|pending)\b|\bis stuck\b/i.test(blob));
-  const billing = /\b(refund|invoice|charged|billing|billed|subscription|pricing|receipt|payment|cancel my plan|double charged|upgrade|downgrade|annual plan|ai credits|buy more credits)\b/i.test(blob);
+  const billing = /\b(refund|invoice|charged|billing|billed|subscription|pricing|receipt|payment|cancel my plan|double charged|upgrade|downgrade|annual plan|ai credits|buy more credits|discount|nonprofit|non-profit)\b/i.test(blob);
 
   // Order matters. A failed publish or a hard technical signal wins over billing words
   // ("my post failed, refund me" needs the diagnosis first). "How do I" only decides the
