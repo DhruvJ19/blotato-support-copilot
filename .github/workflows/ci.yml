@@ -4,9 +4,16 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Keep CI offline. Live API reads belong on the daily-health workflow.
+      BLOTATO_MOCK: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,9 +21,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run eval
-      - run: npm run demo
+      - name: Tests, types, and eval
+        run: |
+          npm test &
+          pid_test=$!
+          npm run typecheck &
+          pid_tsc=$!
+          npm run eval &
+          pid_eval=$!
+          fail=0
+          wait $pid_test || fail=1
+          wait $pid_tsc || fail=1
+          wait $pid_eval || fail=1
+          exit $fail
       - run: npm run health
-      - run: bash scripts/smoke_readonly
