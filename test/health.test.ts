@@ -32,4 +32,7 @@ test("the mock report includes the documented failed row and a plain fix", async
   assert.match(report.markdown, /account field is null/);
   assert.equal(mock.requests.every((request) => request.method === "GET"), true);
   assert.equal(mock.requests.some((request) => request.method === "POST"), false);
+  const paths = mock.requests.map((request) => new URL(request.url).pathname);
+  assert.equal(paths.some((path) => path.endsWith("/users/me/accounts")), true);
+  assert.equal(paths.some((path) => path.includes("/posts")), true);
 });

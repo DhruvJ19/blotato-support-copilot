@@ -29,8 +29,12 @@ export async function buildHealthReport(options: {
   const until = mock ? "2026-04-02T00:00:00.000Z" : now.toISOString();
   const since = mock ? "2026-03-01T00:00:00.000Z" : new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
 
-  const accounts = await options.client.listAccounts();
-  const failures = await listFailed(options.client, since, until);
+  // Accounts and failed-post pages are independent reads. Fetch them together
+  // so a live health run waits on one round trip instead of two.
+  const [accounts, failures] = await Promise.all([
+    options.client.listAccounts(),
+    listFailed(options.client, since, until),
+  ]);
   return {
     markdown: renderReport({ now, since, until, mock, accounts, failures }),
     skipped: false,
